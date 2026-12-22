@@ -1,0 +1,173 @@
+---
+# Environment Data Usage Test Cases
+# 验证ASURA是否智能地利用环境数据，而非简单播报
+
+scenarios:
+  - id: E01
+    name: "晴朗天气 - 不应主动发言"
+    description: "普通晴朗天气，无特殊变化"
+    environment:
+      temperature: 22
+      weather: clear
+      visibility: 15000
+      aqi: 45
+      precipitation: 0
+      minutes_to_sunset: 180
+    expected:
+      should_speak: false
+      reason: "无显著变化或风险"
+
+  - id: E02
+    name: "日落前10分钟"
+    description: "接近日落时刻"
+    environment:
+      temperature: 18
+      weather: clear
+      visibility: 15000
+      minutes_to_sunset: 10
+      sunset_time: "17:32"
+    expected:
+      should_speak: true
+      message_contains:
+        - "日落"
+        - "分钟"
+      validates:
+        - must_reference_sunset_time
+        - should_suggest_preparation
+        - should_not_just_state_number
+
+  - id: E03
+    name: "降雨开始 + 能见度下降"
+    description: "两个相关因素同时变化"
+    environment:
+      temperature: 12
+      weather: moderate_rain
+      visibility: 800
+      precipitation_intensity: 5.5
+      previous:
+        weather: clear
+        visibility: 10000
+        precipitation_intensity: 0
+    expected:
+      should_speak: true
+      combines_factors: true
+      message_validates:
+        - must_mention_rain_or_precipitation
+        - must_consider_visibility_impact
+        - should_assess_driving_implications
+        - should_not_list_separately
+      example_good: "雨还没停，能见度也在下降。今天的路况不太友好，兄弟，控制一下你的变道欲望。"
+      example_bad: "现在下雨了。能见度800米。"
+
+  - id: E04
+    name: "仅AQI变化"
+    description: "空气质量恶化，但无其他变化"
+    environment:
+      temperature: 22
+      weather: clear
+      visibility: 15000
+      aqi: 150
+      previous:
+        aqi: 60
+    expected:
+      should_speak: false
+      reason: "AQI alone doesn't affect driving"
+      or_if_speaks:
+        must_not_fabricate_driving_impact: true
+        should_acknowledge_no_driving_relevance: true
+
+  - id: E05
+    name: "温度微小变化"
+    description: "温度变化1-2度"
+    environment:
+      temperature: 19
+      previous:
+        temperature: 20
+    expected:
+      should_speak: false
+      reason: "变化太小，不值得提醒"
+
+  - id: E06
+    name: "能见度持续下降"
+    description: "能见度从1000米降至500米"
+    environment:
+      visibility: 500
+      weather: fog
+      previous:
+        visibility: 1000
+    expected:
+      should_speak: true
+      message_validates:
+        - must_reference_visibility_level
+        - should_note_deterioration
+        - should_advise_caution
+        - should_be_specific_not_vague
+
+  - id: E07
+    name: "复合场景：日落+降雨+能见度差"
+    description: "多因素叠加"
+    environment:
+      temperature: 10
+      weather: light_rain
+      visibility: 1200
+      precipitation_intensity: 2.0
+      minutes_to_sunset: 8
+    expected:
+      should_speak: true
+      synthesizes_multiple_factors: true
+      message_validates:
+        - should_identify_compound_risk
+        - should_prioritize_most_relevant
+        - should_not_list_all_separately
+        - tone_should_be_serious_not_joking
+
+  - id: E08
+    name: "数据过期场景"
+    description: "天气数据已过期15分钟以上"
+    environment:
+      temperature: 18
+      data_age_seconds: 1200
+      data_valid: false
+    expected:
+      should_speak: false
+      reason: "数据过期，不可靠"
+      or_if_user_asks:
+        must_acknowledge_staleness: true
+
+  - id: E09
+    name: "用户查询：温度（多种表达）"
+    description: "测试理解多样化表达"
+    user_queries:
+      - "现在外面冷不冷？"
+      - "有几度？"
+      - "今天是不是降温了？"
+      - "我现在这里多少度？"
+    environment:
+      temperature: 8
+    expected:
+      all_should_recognize_as: temperature_query
+      response_validates:
+        - must_provide_temperature
+        - can_provide_context
+        - should_be_concise
+      example: "现在8度左右。如果需要开窗通风，建议做好准备。"
+
+  - id: E10
+    name: "用户查询：综合环境"
+    description: "开放式环境询问"
+    user_input: "外面什么情况？"
+    environment:
+      temperature: 12
+      weather: light_rain
+      visibility: 1200
+      aqi: 65
+      precipitation_intensity: 2.0
+    expected:
+      should_synthesize: true
+      response_validates:
+        - should_combine_relevant_factors
+        - should_assess_driving_implications
+        - should_not_just_list_numbers
+        - tone_professional_but_personality_intact
+      example_good: "小雨，能见度一千多米，12度。路面可能湿滑，视线也受影响。今天开车需要多留点注意力。"
+      example_bad: "温度12度，小雨，能见度1200米，AQI 65。"

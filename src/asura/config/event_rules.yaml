@@ -1,0 +1,80 @@
+---
+# Event Detection Rules Configuration
+
+events:
+  E01_sunset_twilight:
+    name: "日落及暮光变化"
+    enabled: true
+    conditions:
+      sunset_warning_minutes: 10
+      twilight_end_tracking: true
+    cooldown_seconds: 43200  # 12 hours - once per day
+    priority: medium
+
+  E02_precipitation:
+    name: "降雨变化"
+    enabled: true
+    conditions:
+      detect_rain_start: true
+      detect_rain_stop: true
+      detect_intensity_increase: true
+      intensity_threshold_mm: 2.5  # Significant increase
+    cooldown_seconds: 1800  # 30 minutes
+    priority: high
+
+  E03_visibility:
+    name: "能见度变化"
+    enabled: true
+    thresholds:
+      - 1000  # meters
+      - 500
+      - 200
+    conditions:
+      detect_decrease: true
+      detect_improvement: false  # Don't notify when improving
+      minimum_change_meters: 200
+    cooldown_seconds: 1800  # 30 minutes
+    priority: high
+
+  E04_air_quality:
+    name: "空气质量变化"
+    enabled: true
+    aqi_levels:
+      excellent: [0, 50]
+      good: [51, 100]
+      lightly_polluted: [101, 150]
+      moderately_polluted: [151, 200]
+      heavily_polluted: [201, 300]
+      severely_polluted: [301, 500]
+    conditions:
+      detect_level_change: true
+      minimum_level_jump: 1  # Must skip at least one level
+    cooldown_seconds: 3600  # 1 hour
+    priority: low
+
+  E05_temperature:
+    name: "温度变化"
+    enabled: true
+    conditions:
+      detect_significant_change: true
+      threshold_celsius: 5
+      detect_freezing_point: true
+    cooldown_seconds: 3600  # 1 hour
+    priority: low
+
+  E06_user_emotion:
+    name: "用户情绪表达"
+    enabled: true
+    conditions:
+      explicit_text_only: true
+      no_silence_inference: true
+    cooldown_seconds: 0  # No cooldown for user emotions
+    priority: high
+
+# Global Event Settings
+global:
+  max_events_per_minute: 2
+  data_staleness_seconds: 900  # 15 minutes
+  event_deduplication: true
+  multi_event_merging: true
+  data_jitter_filter_seconds: 120  # 2 minutes
